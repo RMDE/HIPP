@@ -50,8 +50,8 @@ def int2bool(x, length=-1):
         y = y + '0' * (length - len(y))
     return y
 
-
-def fix_position_in_each_group(grouping_elem_info, each_group_fixed_num):
+# 将每组淘汰的元素置后,淘汰Gi中与Gi-1和Gi+1中所有元素距离最小的元素
+def fix_position_in_each_group(grouping_elem_info, each_group_fixed_num): # 输入：记录各个组内元素值，每组淘汰元素个数 
     if each_group_fixed_num <= 0:
         return grouping_elem_info
     for i in range(len(grouping_elem_info)-2):
@@ -70,10 +70,10 @@ def fix_position_in_each_group(grouping_elem_info, each_group_fixed_num):
     return grouping_elem_info
 
 
-def grouping(elem, group_num):
-    redundant_pos_num = len(elem) % group_num
-    each_group_total_num = len(elem) // group_num
-    sort_elem = np.sort(elem)
+def grouping(elem, group_num): # 将元素进行分组，并将多余元素另存
+    redundant_pos_num = len(elem) % group_num # 多余的元素个数
+    each_group_total_num = len(elem) // group_num # 每个Gi内元素个数
+    sort_elem = np.sort(elem) # 从小到大排序
     grouping_elem_info = np.zeros((group_num, each_group_total_num), np.float32)
     redundant_elem_info = np.zeros(redundant_pos_num, np.float32)
     p = 0
@@ -87,7 +87,7 @@ def grouping(elem, group_num):
     return grouping_elem_info, redundant_elem_info
 
 
-def message_split(message, group_num, elem_num_of_each_group):
+def message_split(message, group_num, elem_num_of_each_group): # 将私密信息划分转化为位置信息
     total_seq_num = group_num * elem_num_of_each_group
     message_seq = [0] * total_seq_num
     capacity = 0
@@ -100,7 +100,7 @@ def message_split(message, group_num, elem_num_of_each_group):
         while temp // 2 > 0:
             temp = temp // 2
             bits = bits + 1
-        capacity += bits * elem_num_of_each_group
+        capacity += bits * elem_num_of_each_group # 前者表明还剩下几个位置供私密信息映射，后者表明一共有几段
         for j in range(elem_num_of_each_group):
             if message_p < len(message):
                 message_seq[count] = bool2int(message[message_p:message_p + bits])
@@ -114,7 +114,7 @@ def message_split(message, group_num, elem_num_of_each_group):
     return message_seq, capacity
 
 
-def position_arrangement(message_seq, grouping_elem_info):
+def position_arrangement(message_seq, grouping_elem_info): # 根据私密信息段对元素位置进行排列
     group_num = len(grouping_elem_info)
     elem_num_of_each_group = len(grouping_elem_info[0])
 
@@ -135,7 +135,7 @@ def position_arrangement(message_seq, grouping_elem_info):
 
 # 隐藏信息
 def embed_message(elem, message, group_num=2, key=-1, fixed_pos_list=None):
-#     start_time = time.time()
+    # start_time = time.time()
     
     if len(elem.shape) == 2:
         elem = np.reshape(elem, (-1))
@@ -181,9 +181,9 @@ def embed_message(elem, message, group_num=2, key=-1, fixed_pos_list=None):
     elem_num_of_each_group = len(elem) // group_num - each_group_fixed_num
     # print('message:', message, 'group_num:', group_num, 'elem_num_of_each_group', elem_num_of_each_group)
     
-#     end_time = time.time()
-#     print("Hiding-step 1:", str((end_time-start_time)*1000),"ms")
-#     start_time = time.time()
+    # end_time = time.time()
+    # print("Hiding-step 1:", str((end_time-start_time)*1000),"ms")
+    # start_time = time.time()
     
     message_seq, capacity = message_split(message, group_num, elem_num_of_each_group)
     # print('message_seq in embed: ', message_seq)
@@ -192,26 +192,26 @@ def embed_message(elem, message, group_num=2, key=-1, fixed_pos_list=None):
     embed_pos_list[fixed_pos_list] = False
     elem[embed_pos_list] = position_arrangement(message_seq, grouping_elem_info)
     
-#     end_time = time.time()
-#     print("Hiding-step 2:", str((end_time-start_time)*1000),"ms")
-#     start_time = time.time()
+    # end_time = time.time()
+    # print("Hiding-step 2:", str((end_time-start_time)*1000),"ms")
+    # start_time = time.time()
     
     elem[fixed_pos_list] = fixed_elem_info
     
-#     end_time = time.time()
-#     print("Hiding-step 3:", str((end_time-start_time)*1000),"ms")
-#     start_time = time.time()
+    # end_time = time.time()
+    # print("Hiding-step 3:", str((end_time-start_time)*1000),"ms")
+    # start_time = time.time()
     
     # 置乱
     if key >= 0:
         elem = array_random_shuffle(elem, key)
     
-#     end_time = time.time()
-#     print("Hiding-step 4-1:", str((end_time-start_time)*1000),"ms")
+    # end_time = time.time()
+    # print("Hiding-step 4-1:", str((end_time-start_time)*1000),"ms")
     
     return elem.reshape(1, -1), capacity
 
-
+# 从z获取私密信息
 def get_message_from_group(elem, group_num):
     group_num = int(group_num)
     if len(elem) % group_num != 0:
@@ -238,7 +238,7 @@ def get_message_from_group(elem, group_num):
 
 
 def extract_message(elem, group_num=2, key=-1, fixed_pos_list=None):
-#     start_time = time.time()
+    # start_time = time.time()
     if len(elem.shape) == 2:
         elem = np.reshape(elem, (-1))
     if group_num < 2 or group_num > len(elem):
@@ -249,9 +249,9 @@ def extract_message(elem, group_num=2, key=-1, fixed_pos_list=None):
     if key >= 0:
         elem = array_recover(elem, key)
     
-#     end_time = time.time()
-#     print("Extraction-step 1-2:", str((end_time-start_time)*1000),"ms")
-#     start_time = time.time()
+    # end_time = time.time()
+    # print("Extraction-step 1-2:", str((end_time-start_time)*1000),"ms")
+    # start_time = time.time()
 
     if fixed_pos_list is None:
         print('warning! fixed_pos_list is None')
@@ -283,8 +283,8 @@ def extract_message(elem, group_num=2, key=-1, fixed_pos_list=None):
     
     result = get_message_from_group(elem[embed_pos_list], group_num)
     
-#     end_time = time.time()
-#     print("Extraction-step 2:", str((end_time-start_time)*1000),"ms")
+    # end_time = time.time()
+    # print("Extraction-step 2:", str((end_time-start_time)*1000),"ms")
     return result
 
 

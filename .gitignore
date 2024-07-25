@@ -1,0 +1,16 @@
+gtpt/glow/sample1
+gtpt/glow/*.jpg
+gtpt/glow/*.png
+gtpt/glow/test*
+gtpt/idinvert_pytorch/boundaries
+gtpt/idinvert_pytorch/docs
+gtpt/idinvert_pytorch/checkpoint
+gtpt/idinvert_pytorch/checkpoint-en
+gtpt/idinvert_pytorch/examples
+gtpt/idinvert_pytorch/result
+gtpt/idinvert_pytorch/results
+gtpt/idinvert_pytorch/*.pt
+gtpt/idinvert_pytorch/*.jpg
+gtpt/idinvert_pytorch/models/pretrain/*
+
+
