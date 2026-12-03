@@ -15,12 +15,12 @@ from torch.utils.data import DataLoader
 from torchvision import datasets, transforms, utils
 import pytorch_ssim
 from model import Glow
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 parser = argparse.ArgumentParser(description="Glow trainer")
-parser.add_argument("--batch", default=8, type=int, help="batch size")
+parser.add_argument("--batch", default=22, type=int, help="batch size")
 parser.add_argument("--iter", default=2000000, type=int, help="maximum iterations")
 parser.add_argument(
-    "--n_flow", default=32, type=int, help="number of flows in each block"
+    "--n_flow", default=48, type=int, help="number of flows in each block"
 )
 parser.add_argument("--n_block", default=4, type=int, help="number of blocks")
 parser.add_argument(
@@ -33,11 +33,11 @@ parser.add_argument(
 )
 parser.add_argument("--n_bits", default=8, type=int, help="number of bits")
 parser.add_argument("--lr", default=1e-5, type=float, help="learning rate")
-parser.add_argument("--img_size", default=128, type=int, help="image size")
+parser.add_argument("--img_size", default=64, type=int, help="image size")
 parser.add_argument("--temp", default=0.7, type=float, help="temperature of sampling")
 parser.add_argument("--n_sample", default=4, type=int, help="number of samples")
 parser.add_argument("--block", default=16, type=int, help="width of the thumbnail block")
-parser.add_argument("--path", metavar="PATH",default="dataset/128", type=str, help="Path to image directory") # 参数path/PATH
+parser.add_argument("--path", metavar="PATH",default="../../../../dataset/google-car/64", type=str, help="Path to image directory") # 参数path/PATH
 def sample_data(path, batch_size, image_size): # 采样
     transform = transforms.Compose( # 遍历进行多步图像变换
         [
@@ -172,9 +172,9 @@ class Encode(nn.Module):
 def evaluation(args,Gmodel):
     dataset = iter(sample_data(args.path,args.batch,args.img_size))
     ToTensor = transforms.ToTensor()
-    th_encoder = Encode(n_block=args.n_block,mode='F')
-    # th_encoder.load_state_dict(torch.load("checkpoint-en/model_084001.pt"))  # model_1990001.pt"))
-    th_encoder.eval()
+    th_encoder = Encode(n_block=args.n_block,img_size=args.img_size,mode='F')
+    # th_encoder.load_state_dict(torch.load("checkpoint-en/model_130001.pt"))  # model_1990001.pt"))
+    # th_encoder.eval()
     th_encoder = th_encoder.to(device)
     th_optimizer = optim.Adam(th_encoder.parameters(), lr=args.lr)
     Loss = nn.MSELoss()
@@ -238,7 +238,7 @@ def evaluation(args,Gmodel):
                 loss_dis += Loss(z1[n],z[n]) # loss_dis += Loss(z1[n], z[n])
             del z1, z2, z1_th, z_th, z2_th, z
 
-            loss = loss_th + 10*loss_dis + 80*loss_rec##
+            loss = loss_th + 15*loss_dis + 100*loss_rec###loss_th + 10*loss_dis + 200*loss_rec##
             # loss_dis.backward()#retain_graph=True)
             th_optimizer.zero_grad()
             loss.backward()
@@ -252,7 +252,7 @@ def evaluation(args,Gmodel):
 
             if i%1000 == 0:
                 with torch.no_grad():
-                    sample = ToTensor(Image.open("dataset/128/celeba-128/000009.jpg.jpg"))
+                    sample = ToTensor(Image.open("../../../../dataset/google-car/64/64/000005.jpeg"))
                     sample = sample.to(device)
                     sample = sample * 255
                     if args.n_bits < 8:
@@ -288,21 +288,21 @@ def evaluation(args,Gmodel):
                         f"result/res1_{str(i + 1).zfill(6)}.png",
                         normalize=True,
                         nrow=10,
-                        range=(-0.5, 0.5),
+                        value_range=(-0.5, 0.5),
                     )
                     utils.save_image(
                         res2.cpu().data,
                         f"result/res2_{str(i + 1).zfill(6)}.png",
                         normalize=True,
                         nrow=10,
-                        range=(-0.5, 0.5),
+                        value_range=(-0.5, 0.5),
                     )
                     utils.save_image(
                         Thumbnail(res1, args.block).cpu().data,
                         f"result/th_{str(i + 1).zfill(6)}.png",
                         normalize=True,
                         nrow=10,
-                        range=(-0.5, 0.5),
+                        value_range=(-0.5, 0.5),
                     )
                     # utils.save_image(
                     #     ori1.cpu().data,
@@ -316,7 +316,7 @@ def evaluation(args,Gmodel):
                         f"result/ori2_{str(i + 1).zfill(6)}.png",
                         normalize=True,
                         nrow=10,
-                        range=(-0.5, 0.5),
+                        value_range=(-0.5, 0.5),
                     )
                     print(ssim_loss(Thumbnail(sample.unsqueeze(0).expand(args.batch,c,w,h),args.block),Thumbnail(res1, args.block)).item(),
                           ssim_loss(sample.unsqueeze(0).expand(args.batch,c,w,h),res1).item(),
@@ -342,7 +342,7 @@ if __name__ == "__main__":
         3, args.n_flow, args.n_block, affine=args.affine, conv_lu=not args.no_lu
     )
     model = nn.DataParallel(model_single)
-    model.load_state_dict(torch.load("model1_1990001.pt"))  #model_1990001.pt"))
+    model.load_state_dict(torch.load("model_1990001.pt"))  #model_1990001.pt"))
     model.eval()
     # model = model_single
     model = model.to(device)

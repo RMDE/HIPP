@@ -24,7 +24,7 @@ import logging
 logging.basicConfig(format='[%(asctime)s][%(levelname)s] %(message)s', level=logging.INFO, datefmt="%I:%M:%S")
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 parser = argparse.ArgumentParser(description="Glow trainer")
-parser.add_argument("--batch", default=32, type=int, help="batch size")
+parser.add_argument("--batch", default=25, type=int, help="batch size")
 parser.add_argument("--iter", default=2000000, type=int, help="maximum iterations")
 parser.add_argument(
     "--n_flow", default=32, type=int, help="number of flows in each block"
@@ -44,9 +44,9 @@ parser.add_argument("--img_size", default=64, type=int, help="image size")
 parser.add_argument("--temp", default=0.7, type=float, help="temperature of sampling")
 parser.add_argument("--n_sample", default=4, type=int, help="number of samples")
 parser.add_argument("--block", default=16, type=int, help="width of the thumbnail block")
-parser.add_argument("--path", metavar="PATH",default="/root/yx/GTPT/GTPT/dataset/64/", type=str, help="Path to image directory") # 参数path/PATH
-Gmodel = StyleGANGenerator('styleganinv_ffhq256', None).net.synthesis
-Emodel = StyleGANEncoder('styleganinv_ffhq256', None).net
+parser.add_argument("--path", metavar="PATH",default="../../../../dataset/LSUN/lsun/tower", type=str, help="Path to image directory") # 参数path/PATH
+Gmodel = StyleGANGenerator('styleganinv_tower256', None).net.synthesis
+Emodel = StyleGANEncoder('styleganinv_tower256', None).net
 Fmodel = PerceptualModel(min_val=-1.0, max_val=1.0)
 # Gmodel = nn.DataParallel(Gmodel)
 # Emodel = nn.DataParallel(Emodel)
@@ -153,6 +153,7 @@ class Encode(nn.Module):
             z_lips=z_f
             z_faces=z_input - z_f # z^i
             #z_mean.append(z_input[i].mean(dim=0)) #z^~
+            # print(z_input.shape,z_f.shape)
         return z_lips,z_faces
 
 def get_vector(images,flag):
@@ -195,9 +196,10 @@ def evaluation(args,iteration,flag):
         logging.info(f"Loading state dict {str(iteration)}.pt...")
     Loss = nn.MSELoss()
     ssim_loss = pytorch_ssim.SSIM()
-    origin = ToTensor(Image.open("../../dataset/celeba/256/celeba-256/000004.jpg.jpg"))
+    origin = ToTensor(Image.open("../../../../dataset/LSUN/lsun/tower/tower/00000003.png"))
     origin = origin*2.0-1.0
     origin = origin.to(device)
+    print(origin.shape)
     origin = origin.contiguous().view([1,*origin.shape])
 
     for epoch in range(iteration,args.epochs):
@@ -212,11 +214,13 @@ def evaluation(args,iteration,flag):
                 continue
 
             '''calculate the loss'''
-            '''loss_th = 0
+            loss_th = 0
             th_z = get_vector(Thumbnail(images, args.block),flag)
             _, z_th = th_encoder(th_z) # z_th, _ = th_encoder(th_z)
+            # print(images.shape,th_z.shape,z_th.shape)
             del th_z
             z = get_vector(images,flag)
+            # print(z.shape)
             _,th_th = th_encoder(z)
             del images
             loss_th += Loss(z_th,th_th)
@@ -238,7 +242,7 @@ def evaluation(args,iteration,flag):
             loss_dis += Loss(z1,z) # loss_dis += Loss(z1[n], z[n])
             del z1, z2, z1_th, z_th, z2_th, z
 
-            loss = loss_th + 10*loss_dis + 10000*loss_rec##
+            loss = loss_th + 10*loss_dis + 1000*loss_rec##
             # loss_dis.backward()#retain_graph=True)
             th_optimizer.zero_grad()
             loss.backward()
@@ -248,7 +252,7 @@ def evaluation(args,iteration,flag):
                 f'Loss_th: {loss_th.item():.5f}; '
                 f'Loss_rec: {loss_rec.item():.5f}; '
                 f'Loss_dis: {loss_dis.item():.5f};'
-            )'''
+            )
         if epoch%10==1:
             with torch.no_grad():
                 th_encoder.eval()
@@ -273,22 +277,23 @@ def evaluation(args,iteration,flag):
                 save_images(Thumbnail(res1, args.block),f"result/th_{str(epoch + 1).zfill(6)}.png")
                 save_images(ori2,f"result/ori2_{str(epoch + 1).zfill(6)}.png")
                 save_images(ori1,f"result/ori1_{str(epoch + 1).zfill(6)}.png")
-                print(ssim_loss(Thumbnail(origin,args.block),Thumbnail(res1, args.block)).item(),
-                    ssim_loss(origin,res1).item(),
-                    ssim_loss(origin,ori2).item(),
-                    ssim_loss(Thumbnail(ori1,args.block),Thumbnail(res1, args.block)).item(),
-                    ssim_loss(ori2,res1).item(),
-                    ssim_loss(ori1,ori2).item()
+                print(ssim_loss(origin,ori1).item(),       # x - x*
+                    ssim_loss(Thumbnail(origin,args.block),Thumbnail(res1, args.block)).item(),  #TH(x) - TH(y)
+                    ssim_loss(origin,res1).item(),   # x - y
+                    ssim_loss(origin,ori2).item(),   # x - x'
+                    ssim_loss(Thumbnail(ori1,args.block),Thumbnail(res1, args.block)).item(),  # TH(x*) - TH(y)
+                    ssim_loss(ori2,res1).item(),  # x* - y
+                    ssim_loss(ori1,ori2).item()   # x* - x'
                     # 20 * math.log10(255 / math.sqrt(Loss(sample.unsqueeze(0).expand(args.batch,c,w,h),ori2).item()))
                 )
                 del z_sample,z_cot,z_th,x_sample,x_cot,x_th,z1,z2,ori1,ori2,res1,res2
                 th_encoder.train()
         if epoch % 10 == 0:
             torch.save(
-                th_encoder.state_dict(), f"checkpoint/model.pt"
+                th_encoder.state_dict(), f"checkpoint-en/model.pt"
             ) # 保存参数
             torch.save(
-                th_optimizer.state_dict(), f"checkpoint/optim.pt"
+                th_optimizer.state_dict(), f"checkpoint-en/optim.pt"
             )
             #if os.path.exists("checkpoint-en"):
             #    shutil.rmtree("checkpoint-en")
@@ -306,9 +311,9 @@ if __name__ == "__main__":
     os.makedirs("result")
     args = parser.parse_args()
     args.epochs = 500000
-    args.batch_size = 70
+    args.batch_size = 50
     args.image_size = 256
-    args.dataset_path = r"~/yx/dataset/celeba/256"
+    args.dataset_path = r"../../../../dataset/LSUN/lsun/tower"
     print(args)
     # model = UNet(size=args.img_size)
     # model = nn.DataParallel(model)
@@ -316,6 +321,6 @@ if __name__ == "__main__":
     # model.load_state_dict(torch.load("models/DDPM_Uncondtional/model64.pt"))  #model_1990001.pt"))
     # model.eval()
     # model = model_single
-    evaluation(args,iteration=6981,flag=False)#"/home/yx/GTPT-main/GTPT/MTFL/128/1",model,8)
+    evaluation(args,iteration=0,flag=False)#"/home/yx/GTPT-main/GTPT/MTFL/128/1",model8)
 
 

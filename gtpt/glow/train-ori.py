@@ -12,14 +12,15 @@ from torch.utils.data import DataLoader
 from torchvision import datasets, transforms, utils
 
 from model import Glow
+import os
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 parser = argparse.ArgumentParser(description="Glow trainer")
-parser.add_argument("--batch", default=9, type=int, help="batch size")
+parser.add_argument("--batch", default=45, type=int, help="batch size")
 parser.add_argument("--iter", default=2000000, type=int, help="maximum iterations")
 parser.add_argument(
-    "--n_flow", default=32, type=int, help="number of flows in each block"
+    "--n_flow", default=48, type=int, help="number of flows in each block"
 )
 parser.add_argument("--n_block", default=4, type=int, help="number of blocks")
 parser.add_argument(
@@ -31,11 +32,11 @@ parser.add_argument(
     "--affine", action="store_true", help="use affine coupling instead of additive"
 )
 parser.add_argument("--n_bits", default=8, type=int, help="number of bits")
-parser.add_argument("--lr", default=1e-4, type=float, help="learning rate")
-parser.add_argument("--img_size", default=128, type=int, help="image size")
+parser.add_argument("--lr", default=0.0001, type=float, help="learning rate")
+parser.add_argument("--img_size", default=64, type=int, help="image size")
 parser.add_argument("--temp", default=0.7, type=float, help="temperature of sampling")
 parser.add_argument("--n_sample", default=20, type=int, help="number of samples")
-parser.add_argument("--path", metavar="PATH",default="dataset/128", type=str, help="Path to image directory") # 参数path/PATH
+parser.add_argument("--path", metavar="PATH",default="../../../../dataset/google-car/64", type=str, help="Path to image directory") # 参数path/PATH
 
 
 def sample_data(path, batch_size, image_size): # 采样
@@ -143,23 +144,24 @@ def train(args, model, optimizer,diedai):
 
             loss, log_p, log_det = calc_loss(log_p, logdet, args.img_size, n_bins)
 
-            loss_th = 0
-            _,_,z_th = model(Thumbnail(image))
-            for n in range(len(z)):
-                loss_th += Loss(z[n],z_th[n])#.item()
-            del z_th
-            loss+=loss_th
+            # loss_th = 0
+            # _,_,z_th = model(Thumbnail(image))
+            # for n in range(len(z)):
+            #     loss_th += Loss(z[n],z_th[n])#.item()
+            # del z_th
+            # loss+=loss_th
 
             model.zero_grad()
             loss.backward() # 更新模型的梯度
             #print(loss)
-            # warmup_lr = args.lr * min(1, i * batch_size / (50000 * 10))
-            warmup_lr = args.lr
-            optimizer.param_groups[0]["lr"] = warmup_lr
+            # warmup_lr = args.lr * min(1, i * args.batch / (50000 * 10))
+            # #warmup_lr = args.lr
+            # optimizer.param_groups[0]["lr"] = warmup_lr
+            
             optimizer.step()
 
             pbar.set_description(
-                f"Loss: {loss.item():.5f}; logP: {log_p.item():.5f}; logdet: {log_det.item():.5f}; h: {loss_th.item():.5f}"
+                f"Loss: {loss.item():.5f}; logP: {log_p.item():.5f}; logdet: {log_det.item():.5f}"
             )
 
             if i % 2500 == 0:
@@ -169,12 +171,24 @@ def train(args, model, optimizer,diedai):
                         f"sample1/{str(i + 1).zfill(6)}.png",
                         normalize=True,
                         nrow=10,
-                        range=(-0.5, 0.5),
+                        value_range=(-0.5, 0.5),
                     )
-                    print()
+                    for param_group in optimizer.param_groups:
+                        print(param_group["lr"])
+                    # print()
                     #print(model_single.reverse(z_sample).cpu().data[0].shape,z_sample[0].shape)
 
             if i % 2500 == 0:
+                torch.save( 
+                    model.state_dict(), f"checkpoint/model.pt"
+                ) # 保存参数
+                torch.save(
+                    optimizer.state_dict(), f"checkpoint/optim.pt"
+                )
+                if os.path.exists(f"checkpoint/model_{str(i + 1-25000).zfill(6)}.pt"):
+                    os.remove(f"checkpoint/model_{str(i + 1-25000).zfill(6)}.pt")
+                if os.path.exists(f"checkpoint/optim_{str(i + 1-25000).zfill(6)}.pt"):
+                    os.remove(f"checkpoint/optim_{str(i + 1-25000).zfill(6)}.pt")
                 torch.save( 
                     model.state_dict(), f"checkpoint/model_{str(i + 1).zfill(6)}.pt"
                 ) # 保存参数
@@ -186,17 +200,18 @@ def train(args, model, optimizer,diedai):
 if __name__ == "__main__":
     args = parser.parse_args()
     print(args)
-
+    diedai = 2155001
     model_single = Glow(
         3, args.n_flow, args.n_block, affine=args.affine, conv_lu=not args.no_lu
     )
     model = nn.DataParallel(model_single)
-    model.load_state_dict(torch.load("checkpoint/model_005001.pt"))
+    if diedai>0:
+        model.load_state_dict(torch.load(f"checkpoint/model_{diedai}.pt"))
     # model = model_single
     model = model.to(device)
 
     optimizer = optim.Adam(model.parameters(), lr=args.lr)
-    optimizer.load_state_dict(torch.load("checkpoint/optim_005001"
-                                         ".pt"))
+    if diedai>0:
+        optimizer.load_state_dict(torch.load(f"checkpoint/optim_{diedai}.pt"))
 
-    train(args, model, optimizer,diedai=17501)
+    train(args, model, optimizer,diedai)

@@ -17,7 +17,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 parser = argparse.ArgumentParser(description="Glow trainer")
 parser.add_argument("--batch", default=1, type=int, help="batch size")
-parser.add_argument("--iter", default=2000, type=int, help="maximum iterations")
+parser.add_argument("--iter", default=2000000, type=int, help="maximum iterations")
 parser.add_argument(
     "--n_flow", default=32, type=int, help="number of flows in each block"
 )
@@ -36,7 +36,7 @@ parser.add_argument("--img_size", default=128, type=int, help="image size")
 parser.add_argument("--temp", default=0.7, type=float, help="temperature of sampling")
 parser.add_argument("--n_sample", default=1, type=int, help="number of samples")
 parser.add_argument("--block", default=8, type=int, help="width of the thumbnail block")
-parser.add_argument("--path", metavar="PATH",default="dataset/128", type=str, help="Path to image directory") # 参数path/PATH
+parser.add_argument("--path", metavar="PATH",default="../../../../dataset/common_images/128", type=str, help="Path to image directory") # 参数path/PATH
 
 
 def sample_data(path, batch_size, image_size): # 采样
@@ -131,8 +131,8 @@ def train(args, model, optimizer):
     n_bins = 2.0 ** args.n_bits
     z_sample = []
     ToTensor = transforms.ToTensor()
-    origin = torch.from_numpy(np.rollaxis(cv2.imread("dataset/ori/128/1.jpg"),2)).float().unsqueeze(0) /n_bins
-    sample = ToTensor(Image.open("dataset/ori/128/1.jpg"))
+    origin = torch.from_numpy(np.rollaxis(cv2.imread("../../../../dataset/common_images/128/128/0001_left.jpeg"),2)).float().unsqueeze(0) /n_bins
+    sample = ToTensor(Image.open("../../../../dataset/common_images/128/128/0001_left.jpeg"))
     z_shapes = calc_z_shapes(3, args.img_size, args.n_flow, args.n_block)
     for i,z in enumerate(z_shapes):
         if i == len(z_shapes)-1:

@@ -1,4 +1,4 @@
-# GTPT
+# HIPP & HIPP+
 image privacy protection by generative thumbnail-preserving transformation
 
 **base paper**

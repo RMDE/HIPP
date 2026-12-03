@@ -180,12 +180,12 @@ def evaluation(args,iteration,flag):
     th_encoder = th_encoder.to(device)
     th_optimizer = optim.Adam(th_encoder.parameters(), lr=args.lr)    
     if iteration != 0:
-        th_encoder.load_state_dict(torch.load(f"checkpoint/model.pt"))  # model_1990001.pt"))
-        th_optimizer.load_state_dict(torch.load(f"checkpoint/optim.pt"))
+        th_encoder.load_state_dict(torch.load(f"checkpoint/model-4.pt"))  # model_1990001.pt"))
+        th_optimizer.load_state_dict(torch.load(f"checkpoint/optim-4.pt"))
         logging.info(f"Loading state dict {str(iteration)}.pt...")
     Loss = nn.MSELoss()
     ssim_loss = pytorch_ssim.SSIM()
-    origin = ToTensor(Image.open("../../dataset/celeba/256/celeba-256/000004.jpg.jpg"))
+    origin = ToTensor(Image.open("../../../../dataset/celeba/256/celeba-256/000004.jpg.jpg"))
     origin = origin*2.0-1.0
     origin = origin.to(device)
     origin = origin.contiguous().view([1,*origin.shape])
@@ -262,10 +262,10 @@ def evaluation(args,iteration,flag):
                 th_encoder.train()
         if epoch % 10 == 0:
             torch.save(
-                th_encoder.state_dict(), f"checkpoint/model-4.pt"
+                th_encoder.state_dict(), f"checkpoint/model-5.pt"
             ) # 保存参数
             torch.save(
-                th_optimizer.state_dict(), f"checkpoint/optim-4.pt"
+                th_optimizer.state_dict(), f"checkpoint/optim-5.pt"
             )
             #if os.path.exists("checkpoint-en"):
             #    shutil.rmtree("checkpoint-en")

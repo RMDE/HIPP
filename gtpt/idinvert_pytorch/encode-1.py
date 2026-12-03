@@ -89,9 +89,14 @@ class Flinear(nn.Module):
 
     def forward(self, z):
         b = z.size(0)
+        print("1111111111111111")
+        print(z.shape)
         z_flat = z.reshape((b, -1, self.flat))
+        print(z_flat.shape)
         z_face = self.Linear(z_flat)
+        print(z_face.shape)
         z_face = z_face.reshape((b, self.size[0], self.size[1]))
+        print(z_face.shape)
 
         return z_face
 
@@ -163,7 +168,11 @@ def get_vector(images,flag):
         return torch.mean((x1-x2)**2)
     # images = torch.Tensor(images).to(device)
     images.requires_grad = False
-    z = Emodel(images).view(images.shape[0],14,512)
+    z = Emodel(images)
+    #print(z.shape,images.shape)
+    z = z.view(images.shape[0],14,512)
+    #print(z.shape)
+    #print("``````")
     if flag == True:
         z = torch.Tensor(z.cpu().detach().numpy().astype(np.float32)).to(device)
         z.requires_grad = True
@@ -198,7 +207,7 @@ def evaluation(args,iteration,flag):
         logging.info(f"Loading state dict {str(iteration)}.pt...")
     Loss = nn.MSELoss()
     ssim_loss = pytorch_ssim.SSIM()
-    origin = ToTensor(Image.open("../../dataset/celeba/256/celeba-256/000004.jpg.jpg"))
+    origin = ToTensor(Image.open("../../../../dataset/celeba/256/celeba-256/000004.jpg.jpg"))
     origin = origin*2.0-1.0
     origin = origin.to(device)
     origin = origin.contiguous().view([1,*origin.shape])
@@ -268,11 +277,11 @@ def evaluation(args,iteration,flag):
                 z_th += z_cot
                 ori2 = Gmodel(z_th).detach()
                 ori1 = Gmodel(z_sample).detach()
-                save_images(res1,f"result/res1_{str(epoch + 1).zfill(6)}.png")
+                '''save_images(res1,f"result/res1_{str(epoch + 1).zfill(6)}.png")
                 save_images(res2,f"result/res2_{str(epoch + 1).zfill(6)}.png")
                 save_images(Thumbnail(res1, args.block),f"result/th_{str(epoch + 1).zfill(6)}.png")
                 save_images(ori2,f"result/ori2_{str(epoch + 1).zfill(6)}.png")
-                save_images(ori1,f"result/ori1_{str(epoch + 1).zfill(6)}.png")
+                save_images(ori1,f"result/ori1_{str(epoch + 1).zfill(6)}.png")'''
                 print(ssim_loss(Thumbnail(origin,args.block),Thumbnail(res1, args.block)).item(),
                     ssim_loss(origin,res1).item(),
                     ssim_loss(origin,ori2).item(),
@@ -280,7 +289,7 @@ def evaluation(args,iteration,flag):
                     # 20 * math.log10(255 / math.sqrt(Loss(sample.unsqueeze(0).expand(args.batch,c,w,h),ori2).item()))
                 )
                 th_encoder.train()
-        if epoch % 10 == 0:
+        '''if epoch % 10 == 0:
             torch.save(
                 th_encoder.state_dict(), f"checkpoint/model.pt"
             ) # 保存参数
@@ -295,12 +304,12 @@ def evaluation(args,iteration,flag):
             ) # 保存参数
             torch.save(
                 th_optimizer.state_dict(), f"checkpoint-en/optim_{str(epoch + 1).zfill(6)}.pt"
-            )
+            )'''
    
 if __name__ == "__main__":
-    if os.path.exists("result"):
+    '''if os.path.exists("result"):
         shutil.rmtree("result")
-    os.makedirs("result")
+    os.makedirs("result")'''
     args = parser.parse_args()
     args.epochs = 500000
     args.batch_size = 30
